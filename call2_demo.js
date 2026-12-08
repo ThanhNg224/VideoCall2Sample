@@ -1,13 +1,11 @@
 var STRINGEE_SERVER_ADDRS;
 var stringeeClient;
-var getTokenUrl;
 
 var call;
 var holdState = false;
 
 
 STRINGEE_SERVER_ADDRS = ['wss://v1.stringee.com:6899/', 'wss://v2.stringee.com:6899/'];
-getTokenUrl = '.php/token_pro.php';
 
 
 $(document).ready(function () {
@@ -32,18 +30,27 @@ function sendInfo(msg) {
 }
 
 function testLogin() {
+    var tokenField = document.getElementById('demoAccessToken');
+    var token = tokenField.value.trim();
+    if (!token) {
+        setCallStatus('Enter a short-lived sandbox access token.');
+        return;
+    }
+    if (typeof StringeeClient !== 'function') {
+        setCallStatus('Stringee SDK could not load.');
+        return;
+    }
+    tokenField.value = '';
     stringeeClient = new StringeeClient(STRINGEE_SERVER_ADDRS);
     settingsClientEvents(stringeeClient);
-    var access_token = "eyJjdHkiOiJzdHJpbmdlZS1hcGk7dj0xIiwidHlwIjoiSldUIiwiYWxnIjoiSFMyNTYifQ.eyJqdGkiOiJTSy4wLlo0Q3dJZmJrdk1SMktnNERsb0ZpQnNsQ0ZpT09Sc0tjLTE3NDcxODY0OTciLCJpc3MiOiJTSy4wLlo0Q3dJZmJrdk1SMktnNERsb0ZpQnNsQ0ZpT09Sc0tjIiwiZXhwIjoxNzQ5Nzc4NDk3LCJ1c2VySWQiOiJzdGFmZjAwMSIsImljY19hcGkiOnRydWV9.uHVEcsuYQ5QbwYLMcwm4ZyjC8XO_fp6Muj0eqqu0pL0"; // dán token thật ở đây
-stringeeClient.connect(access_token);
-
+    stringeeClient.connect(token);
 }
 
 function settingsClientEvents(client) {
     client.on('authen', function (res) {
-        console.log('on authen: ', res);
+        
         if (res.r === 0) {
-            $('#loggedUserId').html(res.userId);
+            $('#loggedUserId').text(res.userId);
             $('#loggedUserId').css('color', 'blue');
             $('#loginBtn').attr('disabled', 'disabled');
 
@@ -51,6 +58,8 @@ function settingsClientEvents(client) {
             $('#call2HangupBtn').removeAttr('disabled');
             $('#muteBtn').removeAttr('disabled');
             $('#enableVideoBtn').removeAttr('disabled');
+        } else {
+            setCallStatus('Authentication failed. Check the sandbox access token.');
         }
     });
     client.on('connect', function () {
@@ -68,23 +77,17 @@ function settingsClientEvents(client) {
         settingCallEvent(call);
 
         $('#incomingcallBox').show();
-        $('#incomingCallFrom').html(call2.fromNumber);
-    });
-}
-
-function getAccessTokenAndConnectToStringee(client) {
-    var userId = $('#userIdToAuthen').val();
-
-    let urlGetToken = getTokenUrl + "?userId=" + userId;
-    $.getJSON(urlGetToken, function (res) {
-        var access_token = res.access_token;
-        client.connect(access_token);
+        $('#incomingCallFrom').text(call2.fromNumber);
     });
 }
 
 function testCall2() {
-    var fromNumber = '0909982668';
-    var toNumber = $('#toNumberBtn').val();
+    var fromNumber = $('#loggedUserId').text().trim();
+    var toNumber = $('#toNumberBtn').val().trim();
+    if (!stringeeClient || !fromNumber || fromNumber === 'Not logged' || !toNumber) {
+        setCallStatus('Sign in and enter a sandbox destination.');
+        return;
+    }
 
     call = new StringeeCall2(stringeeClient, fromNumber, toNumber, true);
 
@@ -238,7 +241,7 @@ function onstop() {
 }
 
 function setCallStatus(status) {
-    $('#txtStatus').html(status);
+    $('#txtStatus').text(status);
 }
 
 function testMute() {

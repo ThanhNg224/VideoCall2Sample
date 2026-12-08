@@ -24,7 +24,9 @@
     <body>
         <div>
 
-            <input id="userIdToAuthen" type="text" name="userIdToAuthen" style="width: 200px;" placeholder="User ID to authen" value="customer_0909982668">
+            <label for="demoAccessToken">Sandbox access token</label>
+
+            <input id="demoAccessToken" type="password" autocomplete="off" spellcheck="false">
             <button id="loginBtn" onclick="testLogin()">Login</button>
 
 
@@ -36,7 +38,7 @@
 
             Call status: <span id="txtStatus" style="color: red">Not started</span>
 
-            <input id="toNumberBtn" type="text" name="toNumberBtn" style="width: 200px;" placeholder="Call to number" value="huydn">
+            <input id="toNumberBtn" type="text" name="toNumberBtn" style="width: 200px;" placeholder="Call to number">
 
             <select id="videoDimensions">
                 <option value="720p">720p (1280x720)</option>
@@ -51,7 +53,7 @@
             <button disabled="" id="muteBtn" onclick="testMute()">Mute</button>
             <button disabled="" id="enableVideoBtn" onclick="testDisableVideo()">Enable/Disable video</button>
             <button id="switchCameraBtn" onclick="switchCamera()">Switch Camera (mobile only)</button>
-            <button id="switchCameraBtn" onclick="shareScreen()">Share Screen</button>
+            <button id="shareScreenBtn" onclick="shareScreen()">Share Screen</button>
         </div>
 
         <div id="incomingcallBox" style="display: none; background-color: yellow; padding: 5px; width: 600px;">

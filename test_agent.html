@@ -35,7 +35,8 @@
             <section class="card" id="login-section">
                 <h2>Authentication</h2>
                 <div class="form-row">
-                    <input id="userIdToAuthen" type="text" name="userIdToAuthen" placeholder="User ID to authenticate" value="staff001">
+                    <label for="demoAccessToken">Sandbox access token</label>
+                    <input id="demoAccessToken" type="password" autocomplete="off" spellcheck="false">
                     <button id="loginBtn" class="primary-btn" onclick="testLogin()">Login</button>
                 </div>
             </section>
@@ -43,7 +44,7 @@
             <section class="card" id="call-section">
                 <h2>Call Controls</h2>
                 <div class="form-row">
-                    <input id="toNumberBtn" type="text" name="toNumberBtn" placeholder="Call to number" value="customer_0909982668">
+                    <input id="toNumberBtn" type="text" name="toNumberBtn" placeholder="Call to number">
                     <div class="select-wrapper">
                         <select id="videoDimensions">
                             <option value="720p">720p (1280x720)</option>
@@ -84,7 +85,7 @@
             <section class="card" id="transfer-section">
                 <h2>Transfer Options</h2>
                 <div class="form-row">
-                    <input id="transferNumberInput" type="text" name="transferNumberInput" placeholder="Transfer to number" value="staff002">
+                    <input id="transferNumberInput" type="text" name="transferNumberInput" placeholder="Transfer to number">
                     <div class="select-wrapper">
                         <select id="toType">
                             <option value="agent">Agent</option>
