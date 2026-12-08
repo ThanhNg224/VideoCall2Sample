@@ -1,5 +1,7 @@
 var STRINGEE_SERVER_ADDRS;
 var stringeeClient;
+var sandboxUserId = '';
+var sandboxConnecting = false;
 
 var call;
 var holdState = false;
@@ -14,22 +16,28 @@ $(document).ready(function () {
 });
 
 function switchCamera() {
+    if (!call) return;
     
     
     call.switchCamera();
 }
 
 function shareScreen() {
+    if (!call) return;
     call.startShareScreen();
 }
 
 function sendInfo(msg) {
+    if (!call) return;
     call.sendInfo(msg, function (res) {
         console.log('sendInfo res', res);
     });
 }
 
 function testLogin() {
+    if (sandboxConnecting || sandboxUserId) {
+        return;
+    }
     var tokenField = document.getElementById('demoAccessToken');
     var token = tokenField.value.trim();
     if (!token) {
@@ -41,61 +49,92 @@ function testLogin() {
         return;
     }
     tokenField.value = '';
-    stringeeClient = new StringeeClient(STRINGEE_SERVER_ADDRS);
-    settingsClientEvents(stringeeClient);
-    stringeeClient.connect(token);
+    sandboxConnecting = true;
+    updateSandboxControls();
+    setCallStatus('Connecting...');
+    try {
+        stringeeClient = new StringeeClient(STRINGEE_SERVER_ADDRS);
+        settingsClientEvents(stringeeClient);
+        stringeeClient.connect(token);
+    } catch {
+        resetSandboxSession('Connection could not start. Try a new sandbox token.');
+    }
+}
+
+function updateSandboxControls() {
+    $('#loginBtn').prop('disabled', sandboxConnecting || !!sandboxUserId);
+    $('#call2Btn').prop('disabled', !sandboxUserId || !!call);
+    $('#call2HangupBtn, #muteBtn, #enableVideoBtn').prop('disabled', !call);
+    $('#loggedUserId').text(sandboxUserId || 'Not logged');
+}
+
+function resetSandboxSession(status) {
+    sandboxConnecting = false;
+    sandboxUserId = '';
+    stringeeClient = undefined;
+    clearCurrentCall();
+    setCallStatus(status);
+}
+
+function clearCurrentCall() {
+    onstop();
+    call = undefined;
+    $('#incomingcallBox').hide();
+    updateSandboxControls();
 }
 
 function settingsClientEvents(client) {
     client.on('authen', function (res) {
-        
-        if (res.r === 0) {
-            $('#loggedUserId').text(res.userId);
-            $('#loggedUserId').css('color', 'blue');
-            $('#loginBtn').attr('disabled', 'disabled');
-
-            $('#call2Btn').removeAttr('disabled');
-            $('#call2HangupBtn').removeAttr('disabled');
-            $('#muteBtn').removeAttr('disabled');
-            $('#enableVideoBtn').removeAttr('disabled');
+        if (client !== stringeeClient) return;
+        if (res.r === 0 && typeof res.userId === 'string' && res.userId.trim()) {
+            sandboxConnecting = false;
+            sandboxUserId = res.userId.trim();
+            updateSandboxControls();
+            setCallStatus('Ready');
         } else {
-            setCallStatus('Authentication failed. Check the sandbox access token.');
+            resetSandboxSession('Authentication failed. Check the sandbox access token.');
         }
     });
-    client.on('connect', function () {
-        console.log('++++++++++++++ connected');
-    });
     client.on('disconnect', function () {
-        console.log('++++++++++++++ disconnected');
+        if (client !== stringeeClient) return;
+        resetSandboxSession('Disconnected. Sign in again to make a call.');
     });
     client.on('requestnewtoken', function () {
-        console.log('++++++++++++++ requestnewtoken+++++++++');
+        if (client !== stringeeClient) return;
+        resetSandboxSession('Sandbox token expired. Sign in with a new one.');
     });
     client.on('incomingcall2', function (call2) {
-        console.log('📞 Web received incomingcall2 from:', call2.from);
+        if (client !== stringeeClient || !sandboxUserId || call) return;
         call = call2;
-        settingCallEvent(call);
-
+        settingCallEvent(call2);
+        updateSandboxControls();
         $('#incomingcallBox').show();
         $('#incomingCallFrom').text(call2.fromNumber);
     });
 }
 
 function testCall2() {
-    var fromNumber = $('#loggedUserId').text().trim();
     var toNumber = $('#toNumberBtn').val().trim();
-    if (!stringeeClient || !fromNumber || fromNumber === 'Not logged' || !toNumber) {
+    if (!stringeeClient || !sandboxUserId || !toNumber || call) {
         setCallStatus('Sign in and enter a sandbox destination.');
         return;
     }
 
-    call = new StringeeCall2(stringeeClient, fromNumber, toNumber, true);
-
-    settingCallEvent(call);
-    call.makeCall(function (res) {
-        if (res.r == 0) {
-            console.log('make call success');
+    if (typeof StringeeCall2 !== 'function') {
+        setCallStatus('Stringee Call2 SDK could not load.');
+        return;
+    }
+    var nextCall = new StringeeCall2(stringeeClient, sandboxUserId, toNumber, true);
+    call = nextCall;
+    updateSandboxControls();
+    settingCallEvent(nextCall);
+    nextCall.makeCall(function (res) {
+        if (call !== nextCall) return;
+        if (res.r === 0) {
             setCallStatus('Calling...');
+        } else {
+            clearCurrentCall();
+            setCallStatus('Call could not start. Check the sandbox destination.');
         }
     });
 }
@@ -131,6 +170,7 @@ function settingCallEvent(call1) {
     });
 
     call1.on('signalingstate', function (state) {
+        if (call !== call1) return;
         console.log('signalingstate ', state);
         if (state.code === 6) {
             $('#incomingcallBox').hide();
@@ -138,13 +178,13 @@ function settingCallEvent(call1) {
 
         if (state.code === 6) {
             setCallStatus('Ended');
-            onstop();
+            clearCurrentCall();
         } else if (state.code === 3) {
             setCallStatus('Answered');
             test_stats();
         } else if (state.code === 5) {
             setCallStatus('User busy');
-            onstop();
+            clearCurrentCall();
         }
     });
     call1.on('mediastate', function (state) {
@@ -164,6 +204,7 @@ function settingCallEvent(call1) {
 }
 
 function testAnswer() {
+    if (!call) return;
     call.answer(function (res) {
         console.log('answer res', res);
         if (res.r === 0) {
@@ -175,6 +216,7 @@ function testAnswer() {
 }
 
 function testTransfer() {
+    if (!call) return;
     console.log("testTransfer");
     var to = $('#transferNumberInput').val();
     var toType = $('#toType').val();
@@ -183,6 +225,7 @@ function testTransfer() {
 }
 
 function testHold() {
+    if (!call) return;
 	console.log("testHold");
 	var hold = holdState = !holdState;
 	var hold = call.isOnHold;
@@ -204,11 +247,13 @@ function testHold() {
 }
 
 function testLeave() {
+    if (!call) return;
     console.log("testLeave");
     call.leaveRoom();
 }
 
 function testReject() {
+    if (!call) return;
     console.log('testReject');
     call.reject(function (res) {
         console.log('reject res', res);
@@ -217,10 +262,11 @@ function testReject() {
 }
 
 function testHangup() {
+    if (!call) return;
     call.hangup(function (res) {
         console.log('hangup res', res);
     });
-    onstop();
+    clearCurrentCall();
 }
 
 function onstop() {
@@ -228,13 +274,14 @@ function onstop() {
 
     if(timeout_stats){
         clearTimeout(timeout_stats);
+        timeout_stats = undefined;
     }
 
     if (!call) {
         return;
     }
 
-    call.subscribedTracks.forEach(function (track) {
+    (call.subscribedTracks || []).forEach(function (track) {
         track.detachAndRemove();
     });
 
@@ -245,6 +292,7 @@ function setCallStatus(status) {
 }
 
 function testMute() {
+    if (!call) return;
     if (call.muted) {
         call.mute(false);
         console.log('unmuted');
@@ -255,6 +303,7 @@ function testMute() {
 }
 
 function testDisableVideo() {
+    if (!call) return;
     if (call.localVideoEnabled) {
         call.enableLocalVideo(false);
         console.log('disable Local Video');
